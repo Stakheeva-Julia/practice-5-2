@@ -38,7 +38,6 @@ it('после отказа загружает книгу только при я
       { status: 'error', message: 'Сбой сети. Не удалось загрузить книги.' },
     ]);
 
-    // Повторный запуск (как нажатие «Повторить попытку») использует вторую реакцию функции.
     await initApp(source, state => states.push(state));
 
     expect(load).toHaveBeenCalledTimes(2);
@@ -71,4 +70,57 @@ describe('Временное сообщение', () => {
 
   // Задание 2: добавьте собственные тесты, руководствуясь контрактом README.
   // Не меняйте тесты-образцы. Сначала запускайте свои тесты на исходном модуле.
+  it('очищает сообщение только по истечении всего интервала', () => {
+    vi.useFakeTimers();
+    const texts: string[] = [];
+    const message = createTemporaryMessage(1000, text => texts.push(text));
+
+    message.show(new Error('Ошибка A'));
+    vi.advanceTimersByTime(999);
+    expect(texts).toEqual(['Ошибка A']);
+
+    vi.advanceTimersByTime(1);
+    expect(texts).toEqual(['Ошибка A', '']);
+  });
+
+  it('продлевает показ после повторного появления сообщения', () => {
+    vi.useFakeTimers();
+    const texts: string[] = [];
+    const message = createTemporaryMessage(1000, text => texts.push(text));
+
+    message.show(new Error('Ошибка A'));
+    vi.advanceTimersByTime(600);
+    message.show(new Error('Ошибка B'));
+    expect(texts).toEqual(['Ошибка A', 'Ошибка B']);
+
+    vi.advanceTimersByTime(999);
+    expect(texts).toEqual(['Ошибка A', 'Ошибка B']);
+
+    vi.advanceTimersByTime(1);
+    expect(texts).toEqual(['Ошибка A', 'Ошибка B', '']);
+  });
+
+  it('публикует «Неизвестная ошибка» для значения, не являющегося Error', () => {
+    vi.useFakeTimers();
+    const texts: string[] = [];
+    const message = createTemporaryMessage(1000, text => texts.push(text));
+
+    message.show('строка вместо ошибки');
+
+    expect(texts).toEqual(['Неизвестная ошибка']);
+  });
+
+  it('при ручной очистке отменяет запланированную очистку', () => {
+    vi.useFakeTimers();
+    const texts: string[] = [];
+    const message = createTemporaryMessage(1000, text => texts.push(text));
+
+    message.show(new Error('Ошибка A'));
+    vi.advanceTimersByTime(400);
+    message.clear();
+    expect(texts).toEqual(['Ошибка A', '']);
+
+    vi.advanceTimersByTime(600);
+    expect(texts).toEqual(['Ошибка A', '']);
+  });
 });
