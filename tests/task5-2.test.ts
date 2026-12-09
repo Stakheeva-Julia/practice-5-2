@@ -22,6 +22,33 @@ describe('Асинхронная загрузка', () => {
   });
 
   // Задание 1: добавьте самостоятельный тест по требованиям README.
+it('после отказа загружает книгу только при явном повторном запуске', async () => {
+    const states: AsyncState<Book[]>[] = [];
+    const load = vi.fn<() => Promise<Book[]>>()
+      .mockRejectedValueOnce(new Error('Источник недоступен'))
+      .mockResolvedValueOnce([book]);
+    const source: BookSource = { load };
+
+    // Первый запуск: одно обращение к источнику, Promise не отклоняется, публикуются loading и error.
+    await expect(initApp(source, state => states.push(state))).resolves.toBeUndefined();
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(states).toEqual([
+      { status: 'loading' },
+      { status: 'error', message: 'Сбой сети. Не удалось загрузить книги.' },
+    ]);
+
+    // Повторный запуск (как нажатие «Повторить попытку») использует вторую реакцию функции.
+    await initApp(source, state => states.push(state));
+
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(states).toEqual([
+      { status: 'loading' },
+      { status: 'error', message: 'Сбой сети. Не удалось загрузить книги.' },
+      { status: 'loading' },
+      { status: 'success', data: [book] },
+    ]);
+  });
 });
 
 describe('Временное сообщение', () => {
